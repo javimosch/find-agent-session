@@ -1,0 +1,56 @@
+func handle(req, token) (res) {
+    path := req.path
+    q := index(path, "?")
+    if q >= 0 { path = substr(path, 0, q) }
+    if path == "/host.js" { return ok_bytes("text/javascript; charset=utf-8", base64_decode_bytes(asset_js())) }
+    if path == "/app.wasm" { return ok_wasm(base64_decode_bytes(asset_wasm())) }
+    // everything that shows session content needs the per-launch token
+    if query(req, "t") != token { return not_found() }
+    if path == "/" { return ok_bytes("text/html; charset=utf-8", base64_decode_bytes(asset_html())) }
+    if path == "/api/search" { return ok_json(json(search(query(req, "q"), query(req, "src")))) }
+    if path == "/api/reindex" {
+        go run_index()
+        return ok_json("{}")
+    }
+    return not_found()
+}
+
+func accept_loop(server, token) {
+    for {
+        conn := accept(server)
+        go machweb_conn(conn, func(req) { return handle(req, token) })
+    }
+}
+
+func main() {
+    mkdir(home() + "/.cache")
+    mkdir(cache_dir())
+    mkdir(cache_dir() + "/text")
+    system("chmod 700 " + shq(cache_dir()))
+    if len(args()) > 1 && args()[1] == "index" {
+        run_index()
+        return
+    }
+    _, uuid, _ := exec("cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid")
+    token := sha256(uuid)
+    port := 0
+    server := -1
+    tries := 0
+    while server < 0 && tries < 20 {
+        port = 47200 + (now_ms() + tries * 37) % 700
+        server = listen_on("127.0.0.1", port)
+        tries = tries + 1
+    }
+    if server < 0 { exit(1) }
+    go accept_loop(server, token)
+    go run_index()
+    url := "http://127.0.0.1:" + str(port) + "/?t=" + token
+    // an optional argument pre-fills the search box
+    if len(args()) > 1 { url = url + "&q=" + url_encode(args()[1]) }
+    exit(fas_window(url, "Find agent session"))
+}
+
+extern "gtk" {
+    header "fas_webview.h"
+    fn fas_window(string, string) int
+}

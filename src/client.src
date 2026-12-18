@@ -1,0 +1,54 @@
+// The UI, compiled to wasm: turns the search reply into markup.
+
+type Hit struct {
+    src      string
+    id       string
+    dir      string
+    title    string
+    when     int
+    count    int
+    snippets []string
+    resume   string
+}
+
+type Reply struct {
+    error    string
+    indexing bool
+    total    int
+    hits     []Hit
+}
+
+func esc(s) (e) {
+    e = replace(replace(replace(replace(s, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"", "&quot;")
+}
+
+func card(h) (s) {
+    s = "<article><header><b class=\"" + h.src + "\">" + h.src + "</b><time data-ts=\"" + str(h.when) + "\"></time>"
+    s = s + "<code class=\"dir\">" + esc(h.dir) + "</code>"
+    if h.count > 0 { s = s + "<span class=\"n\">" + str(h.count) + " matches</span>" }
+    s = s + "</header><h2>" + esc(h.title) + "</h2>"
+    for _, line := range h.snippets { s = s + "<p class=\"snip\">" + esc(line) + "</p>" }
+    s = s + "<footer><code class=\"cmd\">" + esc(h.resume) + "</code><button data-cmd=\"" + esc(h.resume) + "\">Copy</button></footer></article>"
+}
+
+export func alloc_export(n) (p) { p = alloc(n) }
+
+export func render(p) {
+    body := ptr_str(p)
+    free(p)
+    r := parse(body, Reply{})
+    status := str(r.total) + " sessions"
+    if r.total > len(r.hits) { status = status + ", newest " + str(len(r.hits)) + " shown" }
+    if r.indexing { status = status + " — indexing, results still filling in…" }
+    if r.error != "" { status = "Invalid search: " + r.error }
+    out := ""
+    for _, h := range r.hits { out = out + card(h) }
+    ui_set("status", esc(status))
+    ui_set("results", out)
+    ui_done(r.indexing)
+}
+
+extern "env" {
+    fn ui_set(string, string)
+    fn ui_done(bool)
+}

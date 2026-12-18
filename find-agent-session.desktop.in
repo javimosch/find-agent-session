@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Find agent session
+Comment=Search Claude and Devin sessions and copy the resume command
+Exec=@BIN@
+Icon=system-search
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=find-agent-session

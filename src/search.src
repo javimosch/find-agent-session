@@ -1,0 +1,68 @@
+type Hit struct {
+    src      string
+    id       string
+    dir      string
+    title    string
+    when     int
+    count    int
+    snippets []string
+    resume   string
+}
+
+type Reply struct {
+    error    string
+    indexing bool
+    total    int
+    hits     []Hit
+}
+
+func shq(s) (q) { q = "'" + replace(s, "'", "'\\''") + "'" }
+
+func resume_cmd(src, id, dir) (c) {
+    if src == "claude" {
+        c = "claude --resume " + id
+    } else {
+        c = "devin -r " + id
+    }
+    if dir != "" { c = "cd " + shq(dir) + " && " + c }
+}
+
+// Newest first. An empty pattern lists the most recent sessions.
+func search(pattern, source) (r) {
+    r = Reply{error: "", indexing: read_file(cache_dir() + "/indexing") != "", total: 0, hits: []Hit{}}
+    counts := make(map[string]int)
+    textdir := cache_dir() + "/text"
+    if pattern != "" {
+        code, out, err := exec("rg -i --no-config --count-matches --with-filename -e " + shq(pattern) + " " + shq(textdir))
+        if code > 1 {
+            r.error = err
+            return
+        }
+        for _, line := range split(out, "\n") {
+            c := index(line, ".txt:")
+            if c < 0 { continue }
+            counts[substr(line, len(textdir) + 1, c)] = parse_int(substr(line, c + 5, len(line)))
+        }
+    }
+    db := open_index()
+    rows := parse(sqlite_query(db, "SELECT * FROM s WHERE title != '' ORDER BY mtime DESC"), []Meta{})
+    sqlite_close(db)
+    for _, m := range rows {
+        if source != "" && m.src != source { continue }
+        key := m.src + "-" + m.id
+        if pattern != "" && !has(counts, key) { continue }
+        r.total = r.total + 1
+        if len(r.hits) >= 100 { continue }
+        h := Hit{src: m.src, id: m.id, dir: m.dir, title: m.title, when: m.mtime, count: 0, snippets: []string{}, resume: resume_cmd(m.src, m.id, m.dir)}
+        if pattern != "" {
+            h.count = counts[key]
+            code, out, _ := exec("rg -i --no-config -o -N --no-filename -m 3 -e " + shq(".{0,70}(?:" + pattern + ").{0,90}") + " " + shq(text_path(m.src, m.id)) + " | head -n 3")
+            if code == 0 {
+                for _, l := range split(out, "\n") {
+                    if trim(l) != "" { h.snippets = append(h.snippets, trim(l)) }
+                }
+            }
+        }
+        r.hits = append(r.hits, h)
+    }
+}

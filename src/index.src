@@ -1,0 +1,179 @@
+// Text cache: one file per session holding only the typed and answered text.
+
+type Meta struct {
+    src   string
+    id    string
+    dir   string
+    title string
+    mtime int
+}
+
+type DevinSession struct {
+    id                string
+    working_directory string
+    title             string
+    last_activity_at  int
+}
+
+type DevinMsg struct {
+    role string
+    c    string
+}
+
+func home() (h) { h = env("HOME") }
+
+func cache_dir() (d) { d = home() + "/.cache/find-agent-session" }
+
+func text_path(src, id) (p) { p = cache_dir() + "/text/" + src + "-" + id + ".txt" }
+
+func open_index() (db) {
+    db = sqlite_open(cache_dir() + "/index.db")
+    sqlite_exec(db, "PRAGMA busy_timeout=5000")
+    sqlite_exec(db, "PRAGMA journal_mode=WAL")
+    sqlite_exec(db, "CREATE TABLE IF NOT EXISTS s(src TEXT, id TEXT, dir TEXT, title TEXT, mtime INTEGER, PRIMARY KEY(src,id))")
+}
+
+func save_meta(db, m) {
+    sqlite_exec(db, "INSERT OR REPLACE INTO s VALUES(?,?,?,?,?)", []string{m.src, m.id, m.dir, m.title, str(m.mtime)})
+}
+
+func known_mtimes(db, src) (seen) {
+    seen = make(map[string]int)
+    for _, m := range parse(sqlite_query(db, "SELECT id, mtime FROM s WHERE src=?", []string{src}), []Meta{}) {
+        seen[m.id] = m.mtime
+    }
+}
+
+// Injected context is not something anyone typed; skip it.
+func injected(t) (yes) {
+    s := trim(substr(t, 0, 80))
+    yes = has_prefix(s, "<system") || has_prefix(s, "<local-command") || has_prefix(s, "<command-") || has_prefix(s, "<task-notification") || has_prefix(s, "Caveat:")
+}
+
+func one_line(t) (s) {
+    s = trim(replace(replace(substr(trim(t), 0, 140), "\n", " "), "\t", " "))
+}
+
+func jstr(line, path) (v) {
+    raw, err := json_get(line, path)
+    v = ""
+    if err == "" && has_prefix(raw, "\"") {
+        v = parse(raw, "")
+    }
+}
+
+func claude_text(line) (t) {
+    t = ""
+    raw, err := json_get(line, ".message.content")
+    if err != "" { return }
+    if has_prefix(raw, "\"") {
+        s := parse(raw, "")
+        if !injected(s) { t = s }
+        return
+    }
+    i := 0
+    for {
+        block := "[" + str(i) + "]"
+        kind, kerr := json_get(raw, block + ".type")
+        if kerr != "" { break }
+        if kind == "\"text\"" {
+            text := jstr(raw, block + ".text")
+            if !injected(text) { t = t + text + "\n" }
+        }
+        i = i + 1
+    }
+}
+
+// Claude files a session under its start folder with punctuation turned to '-';
+// `claude --resume` only finds it from that folder.
+func project_name(dir) (n) { n = regex_replace(dir, "[^A-Za-z0-9]", "-") }
+
+func index_claude_file(db, path, proj, id, mtime) {
+    parts := []string{}
+    dir := ""
+    title := ""
+    first := ""
+    for _, line := range split(read_file(path), "\n") {
+        head := substr(line, 0, 400)
+        // api-request-* lines repeat whole prompts and are huge: never parse them
+        if contains(head, "\"type\":\"api-request") { continue }
+        kind := jstr(line, ".type")
+        if kind == "custom-title" { title = jstr(line, ".customTitle") }
+        if kind == "ai-title" && title == "" { title = jstr(line, ".aiTitle") }
+        if kind != "user" && kind != "assistant" { continue }
+        if dir == "" || project_name(dir) != proj {
+            cwd := jstr(line, ".cwd")
+            if cwd != "" && (dir == "" || project_name(cwd) == proj) { dir = cwd }
+        }
+        meta, _ := json_get(line, ".isMeta")
+        if meta == "true" { continue }
+        t := claude_text(line)
+        if t != "" {
+            parts = append(parts, t)
+            if first == "" && kind == "user" { first = t }
+        }
+    }
+    if dir == "" && project_name(home()) == proj { dir = home() }
+    if title == "" { title = first }
+    if len(parts) == 0 { title = "" }
+    write_file(text_path("claude", id), title + "\n" + join(parts, "\n"))
+    save_meta(db, Meta{src: "claude", id: id, dir: dir, title: one_line(title), mtime: mtime})
+}
+
+func index_claude(db) {
+    root := home() + "/.claude/projects"
+    seen := known_mtimes(db, "claude")
+    for _, proj := range list_dir(root) {
+        for _, name := range list_dir(root + "/" + proj) {
+            if !has_suffix(name, ".jsonl") { continue }
+            path := root + "/" + proj + "/" + name
+            id := substr(name, 0, len(name) - 6)
+            kind, size, mtime := stat(path)
+            if kind != 1 || size == 0 { continue }
+            if has(seen, id) && seen[id] == mtime { continue }
+            arena { index_claude_file(db, path, proj, id, mtime) }
+        }
+    }
+}
+
+func index_devin_one(db, src_db, s) {
+    parts := []string{}
+    first := ""
+    rows := sqlite_query(src_db, "SELECT json_extract(chat_message,'$.role') AS role, json_extract(chat_message,'$.content') AS c FROM message_nodes WHERE session_id=? AND json_extract(chat_message,'$.role') IN ('user','assistant') ORDER BY row_id", []string{s.id})
+    for _, m := range parse(rows, []DevinMsg{}) {
+        if m.c == "" || injected(m.c) { continue }
+        parts = append(parts, m.c)
+        if first == "" && m.role == "user" { first = m.c }
+    }
+    title := s.title
+    if title == "" { title = first }
+    write_file(text_path("devin", s.id), title + "\n" + join(parts, "\n"))
+    save_meta(db, Meta{src: "devin", id: s.id, dir: s.working_directory, title: one_line(title), mtime: s.last_activity_at})
+}
+
+func index_devin(db) {
+    path := home() + "/.local/share/devin/cli/sessions.db"
+    kind, _, _ := stat(path)
+    if kind != 1 { return }
+    src_db := sqlite_open(path)
+    sqlite_exec(src_db, "PRAGMA busy_timeout=5000")
+    sqlite_exec(src_db, "PRAGMA query_only=1")
+    seen := known_mtimes(db, "devin")
+    list := sqlite_query(src_db, "SELECT id, working_directory, ifnull(title,'') AS title, last_activity_at FROM sessions WHERE hidden=0 ORDER BY last_activity_at DESC")
+    for _, s := range parse(list, []DevinSession{}) {
+        if has(seen, s.id) && seen[s.id] == s.last_activity_at { continue }
+        arena { index_devin_one(db, src_db, s) }
+    }
+    sqlite_close(src_db)
+}
+
+// A marker file tells the UI an indexing pass is running.
+func run_index() {
+    flag := cache_dir() + "/indexing." + str(now_ms())
+    write_file(cache_dir() + "/indexing", flag)
+    db := open_index()
+    index_claude(db)
+    index_devin(db)
+    sqlite_close(db)
+    write_file(cache_dir() + "/indexing", "")
+}
