@@ -2,7 +2,7 @@
 
 # find-agent-session
 
-A small Linux desktop app: regex-search your Claude Code and Devin CLI sessions,
+A small Linux desktop app: search your Claude Code and Devin CLI sessions,
 newest first, and copy the command that resumes one.
 
 **[Website](https://javimosch.github.io/find-agent-session/)** ·
@@ -39,10 +39,13 @@ and `libssl-dev`, then `./install.sh`.
 
 ## Use
 
-- Type a regex (case-insensitive). An empty box lists recent sessions.
+- Type words or regexes (case-insensitive): all must match, in any order; "quotes" keep a phrase. An empty box lists recent sessions.
 - Filter on All, Claude or Devin.
 - **Copy** gives you `cd <folder> && claude --resume <id>` or `devin -r <id>`.
-- `find-agent-session "some regex"` opens with the search filled in.
+- `find-agent-session "some words"` opens with the search filled in. Words match
+  separately, in any order; quote a phrase to keep it together.
+- `find-agent-session search <words> [--source claude|devin]` prints the matches as
+  JSON and opens no window (run `find-agent-session index` first to refresh).
 - Ctrl+Q or Ctrl+W closes the window.
 
 ## Limits
