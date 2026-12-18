@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>find-agent-session — find and resume old Claude Code and Devin CLI sessions</title>
+<meta name="description" content="A small Linux desktop app: regex-search your Claude Code and Devin CLI sessions and copy the command that resumes one.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website"><meta property="og:title" content="find-agent-session">
+<meta property="og:description" content="Regex-search your Claude Code and Devin CLI sessions, then copy the command that resumes one.">
+<meta property="og:url" content="https://javimosch.github.io/find-agent-session/">
+<meta property="og:image" content="https://javimosch.github.io/find-agent-session/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{color-scheme:dark;--bg:#111418;--card:#1a1f26;--line:#2a313b;--mut:#98a2b0;--fg:#e6e9ee;--acc:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main,nav,footer{max-width:960px;margin:0 auto;padding:0 20px}a{color:var(--acc)}
+nav{display:flex;gap:18px;align-items:center;padding-top:16px;padding-bottom:16px;flex-wrap:wrap}nav b{margin-right:auto;display:flex;gap:8px;align-items:center}
+.hero{text-align:center;padding:40px 0 24px}h1{font-size:clamp(30px,6vw,48px);line-height:1.15;margin:16px 0}
+.hero p{color:var(--mut);max-width:640px;margin:0 auto 22px;font-size:18px}
+.btn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:10px 18px;margin:4px;text-decoration:none;color:var(--fg)}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#0b0e12;font-weight:600}
+figure{margin:28px 0}figure img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px;text-align:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--mut);font-size:14px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:14px}
+h2{margin-top:44px}.warn{border-left:3px solid #e59a6f;padding:4px 14px;color:var(--mut)}
+footer{color:var(--mut);font-size:14px;padding-top:30px;padding-bottom:30px}
+</style></head><body>
+<nav><b><img src="favicon.svg" width="24" height="24" alt="">find-agent-session</b><a href="#see">Screens</a><a href="#install">Install</a><a href="#limits">Limits</a><a href="https://github.com/javimosch/find-agent-session">GitHub</a></nav>
+<main>
+<section class="hero"><img src="icon.svg" width="104" height="104" alt="">
+<h1>Which session was that?</h1>
+<p>A small Linux desktop app that regex-searches your Claude Code and Devin CLI sessions, newest first, and hands you the command that resumes one.</p>
+<a class="btn main" href="#install">Install</a><a class="btn" href="https://github.com/javimosch/find-agent-session">Source on GitHub</a></section>
+<section id="see">
+<figure><img src="search.png" width="1000" height="720" alt="Search results for webhook, with highlighted snippets and resume commands"><figcaption>Search both tools at once. All sessions in these screenshots are invented demo data.</figcaption></figure>
+<figure><img src="copy.png" width="1000" height="300" alt="A regex search, with the Copy button showing Copied"><figcaption>One click copies the resume command, folder included.</figcaption></figure>
+<figure><img src="recent.png" width="1000" height="720" alt="Recent sessions from both tools"><figcaption>An empty search box lists your recent sessions.</figcaption></figure>
+</section>
+<h2>What you get</h2>
+<div class="cards">
+<div class="card"><h3>Regex search</h3><p>Case-insensitive, run by ripgrep over a small text cache.</p></div>
+<div class="card"><h3>Ready-to-paste resume</h3><p><code>claude --resume</code> or <code>devin -r</code>, with the <code>cd</code> in front.</p></div>
+<div class="card"><h3>One native binary</h3><p>Written in <a href="https://github.com/javimosch/machin">machin</a>: a WebKitGTK window and a wasm UI. No Electron.</p></div>
+<div class="card"><h3>Stays on your machine</h3><p>Its server listens on 127.0.0.1 only, and the app sends nothing out.</p></div>
+</div>
+<h2 id="install">Install</h2>
+<p>You need <a href="https://github.com/javimosch/machin">machin</a> and <a href="https://ziglang.org">zig</a> on your PATH.</p>
+<pre>sudo apt install ripgrep libwebkit2gtk-4.1-dev libsqlite3-dev libssl-dev
+git clone https://github.com/javimosch/find-agent-session
+cd find-agent-session &amp;&amp; ./install.sh</pre>
+<h2 id="limits">Limits</h2>
+<p class="warn">Early software, tried on one machine (Ubuntu 22.04, GNOME on X11).</p>
+<ul>
+<li>Search covers your messages and the assistant's answers, not command output or file contents.</li>
+<li>Only the 100 newest matches are shown.</li>
+<li>It reads the tools' local files; an update to either tool can break indexing.</li>
+<li>It keeps a plain-text copy of your conversations in <code>~/.cache/find-agent-session</code>, readable by your user only. Sessions can contain secrets.</li>
+</ul>
+</main>
+<footer>MIT license. Not affiliated with Anthropic or Cognition.</footer>
+</body></html>
