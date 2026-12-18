@@ -44,12 +44,12 @@ footer{color:var(--mut);font-size:14px;padding-top:30px;padding-bottom:30px}
 <div class="card"><h3>Stays on your machine</h3><p>Its server listens on 127.0.0.1 only, and the app sends nothing out.</p></div>
 </div>
 <h2 id="install">Install</h2>
-<p>You need <a href="https://github.com/javimosch/machin">machin</a> and <a href="https://ziglang.org">zig</a> on your PATH.</p>
-<pre>sudo apt install ripgrep libwebkit2gtk-4.1-dev libsqlite3-dev libssl-dev
-git clone https://github.com/javimosch/find-agent-session
-cd find-agent-session &amp;&amp; ./install.sh</pre>
+<p>Linux x86_64, Ubuntu 22.04 or newer. No compiler needed.</p>
+<pre>sudo apt install ripgrep libwebkit2gtk-4.1-0 libgtk-3-0 libsqlite3-0
+curl -fsSL https://github.com/javimosch/find-agent-session/releases/latest/download/get.sh | sh</pre>
+<p>Prefer to read it first? See <a href="https://github.com/javimosch/find-agent-session/releases/latest">the release</a>, or <a href="https://github.com/javimosch/find-agent-session#from-source">build from source</a>.</p>
 <h2 id="limits">Limits</h2>
-<p class="warn">Early software, tried on one machine (Ubuntu 22.04, GNOME on X11).</p>
+<p class="warn">Early software, used daily on one machine only (Ubuntu 22.04, GNOME on X11).</p>
 <ul>
 <li>Search covers your messages and the assistant's answers, not command output or file contents.</li>
 <li>Only the 100 newest matches are shown.</li>

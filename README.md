@@ -6,21 +6,36 @@ A small Linux desktop app: regex-search your Claude Code and Devin CLI sessions,
 newest first, and copy the command that resumes one.
 
 **[Website](https://javimosch.github.io/find-agent-session/)** ·
-early software, tried on one machine (Ubuntu 22.04, GNOME on X11).
+early software, daily use tried on one machine (Ubuntu 22.04,
+GNOME on X11); the release also installed and rendered on a clean Ubuntu 24.04.
 
 ![Searching for "webhook" (demo data)](docs/search.png)
 
 ## Install
 
+Linux x86_64 with glibc 2.34+ and WebKitGTK 4.1 (Ubuntu 22.04 or newer).
+
+    sudo apt install ripgrep libwebkit2gtk-4.1-0 libgtk-3-0 libsqlite3-0
+    curl -fsSL https://github.com/javimosch/find-agent-session/releases/latest/download/get.sh | sh
+
+The script needs no sudo. It checks the archive against `SHA256SUMS`, installs
+`~/.local/bin/find-agent-session`, and adds a menu entry and a desktop icon.
+
+**For agents:** the two commands above are the whole install. Exit codes of
+`get.sh`: 0 installed, 2 unsupported platform, 3 checksum mismatch, 4 missing
+packages (named on stderr). Check it without opening a window:
+`~/.local/bin/find-agent-session --version`.
+
+**Uninstall:** delete `~/.local/bin/find-agent-session`,
+`~/.local/share/applications/find-agent-session.desktop`,
+`~/.local/share/icons/hicolor/scalable/apps/find-agent-session.svg`, the desktop
+icon and `~/.cache/find-agent-session`.
+
+### From source
+
 Needs [`machin`](https://github.com/javimosch/machin) (built with 0.153.0),
-[`zig`](https://ziglang.org) for the wasm UI, `rg`, and the development packages
-for WebKitGTK 4.1, SQLite and OpenSSL:
-
-    sudo apt install ripgrep libwebkit2gtk-4.1-dev libsqlite3-dev libssl-dev
-    git clone https://github.com/javimosch/find-agent-session
-    cd find-agent-session && ./install.sh
-
-This installs `~/.local/bin/find-agent-session`, a menu entry and a desktop icon.
+[`zig`](https://ziglang.org), `rg`, `libwebkit2gtk-4.1-dev`, `libsqlite3-dev`
+and `libssl-dev`, then `./install.sh`.
 
 ## Use
 

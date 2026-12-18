@@ -22,7 +22,26 @@ func accept_loop(server, token) {
     }
 }
 
+func version() (v) { v = "0.1.0" }
+
+func usage() (s) {
+    s = "find-agent-session " + version() + " - search Claude Code and Devin CLI sessions\n\n"
+    s = s + "  find-agent-session            open the window\n"
+    s = s + "  find-agent-session <regex>    open the window with the search filled in\n"
+    s = s + "  find-agent-session index      update the text cache and exit (no window)\n"
+    s = s + "  find-agent-session --version\n"
+    s = s + "  find-agent-session --help"
+}
+
 func main() {
+    if len(args()) > 1 && args()[1] == "--version" {
+        println(version())
+        return
+    }
+    if len(args()) > 1 && args()[1] == "--help" {
+        println(usage())
+        return
+    }
     mkdir(home() + "/.cache")
     mkdir(cache_dir())
     mkdir(cache_dir() + "/text")
